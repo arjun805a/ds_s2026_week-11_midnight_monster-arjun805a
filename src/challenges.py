@@ -1,4 +1,5 @@
-"""Week 11: Midnight Monster Delivery.
+"""
+Week 11: Midnight Monster Delivery
 
 Implement Dijkstra's algorithm using a heap-based priority queue.
 
@@ -10,6 +11,7 @@ Rules:
 """
 
 from math import inf
+import heapq
 
 
 HAUNTED_CITY = {
@@ -39,45 +41,71 @@ HAUNTED_CITY = {
 
 
 def validate_haunted_map(graph: dict[str, dict[str, int]]) -> None:
-    """Raise ValueError if the haunted map is invalid.
+    """Raise ValueError if the haunted map is invalid."""
 
-    A valid haunted map:
-    - is a dictionary
-    - each node maps to a dictionary of neighbors
-    - every neighbor is also a node in the graph
-    - every edge weight is positive
+    if not isinstance(graph, dict):
+        raise ValueError("Graph must be a dictionary.")
 
-    Args:
-        graph: Weighted graph represented as an adjacency dictionary.
+    for node, neighbors in graph.items():
 
-    Raises:
-        ValueError: If the graph is invalid.
-    """
-    # TODO: Implement this function.
-    raise NotImplementedError
+        if not isinstance(neighbors, dict):
+            raise ValueError(f"Neighbors for '{node}' must be a dictionary.")
+
+        for neighbor, weight in neighbors.items():
+
+            if neighbor not in graph:
+                raise ValueError(
+                    f"Neighbor '{neighbor}' does not exist in graph."
+                )
+
+            if not isinstance(weight, (int, float)):
+                raise ValueError(
+                    f"Weight from '{node}' to '{neighbor}' must be numeric."
+                )
+
+            if weight <= 0:
+                raise ValueError(
+                    f"Weight from '{node}' to '{neighbor}' must be positive."
+                )
 
 
 def monster_delivery_costs(
     graph: dict[str, dict[str, int]],
     start: str,
 ) -> dict[str, float]:
-    """Return the cheapest delivery cost from start to every location.
+    """Return the cheapest delivery cost from start to every location."""
 
-    Use Dijkstra's algorithm with heapq.
+    validate_haunted_map(graph)
 
-    Args:
-        graph: Weighted graph represented as an adjacency dictionary.
-        start: Starting location.
+    if start not in graph:
+        raise ValueError("Starting location does not exist.")
 
-    Returns:
-        Dictionary mapping each location to its cheapest known cost.
-        Unreachable locations should stay as math.inf.
+    distances = {node: inf for node in graph}
+    distances[start] = 0
 
-    Raises:
-        ValueError: If the graph is invalid or start is missing.
-    """
-    # TODO: Implement this function.
-    raise NotImplementedError
+    priority_queue = [(0, start)]
+
+    while priority_queue:
+
+        current_cost, current_node = heapq.heappop(priority_queue)
+
+        if current_cost > distances[current_node]:
+            continue
+
+        for neighbor, weight in graph[current_node].items():
+
+            new_cost = current_cost + weight
+
+            if new_cost < distances[neighbor]:
+
+                distances[neighbor] = new_cost
+
+                heapq.heappush(
+                    priority_queue,
+                    (new_cost, neighbor)
+                )
+
+    return distances
 
 
 def shortest_monster_delivery(
@@ -85,24 +113,64 @@ def shortest_monster_delivery(
     start: str,
     target: str,
 ) -> tuple[float, list[str]]:
-    """Return the cheapest cost and path from start to target.
+    """Return the cheapest cost and path from start to target."""
 
-    Use Dijkstra's algorithm with heapq and reconstruct the path using
-    a previous-node map.
+    try:
+        validate_haunted_map(graph)
+    except ValueError:
+        return (inf, [])
 
-    Args:
-        graph: Weighted graph represented as an adjacency dictionary.
-        start: Starting location.
-        target: Destination location.
+    if start not in graph or target not in graph:
+        return (inf, [])
 
-    Returns:
-        (cost, path), where path is in start-to-target order.
-        If start or target is missing, return (math.inf, []).
-        If target is unreachable, return (math.inf, []).
-        If start equals target, return (0, [start]).
-    """
-    # TODO: Implement this function.
-    raise NotImplementedError
+    if start == target:
+        return (0, [start])
+
+    distances = {node: inf for node in graph}
+    distances[start] = 0
+
+    previous = {}
+
+    priority_queue = [(0, start)]
+
+    while priority_queue:
+
+        current_cost, current_node = heapq.heappop(priority_queue)
+
+        if current_cost > distances[current_node]:
+            continue
+
+        if current_node == target:
+            break
+
+        for neighbor, weight in graph[current_node].items():
+
+            new_cost = current_cost + weight
+
+            if new_cost < distances[neighbor]:
+
+                distances[neighbor] = new_cost
+                previous[neighbor] = current_node
+
+                heapq.heappush(
+                    priority_queue,
+                    (new_cost, neighbor)
+                )
+
+    if distances[target] == inf:
+        return (inf, [])
+
+    path = []
+    current = target
+
+    while current != start:
+        path.append(current)
+        current = previous[current]
+
+    path.append(start)
+    path.reverse()
+
+    return (distances[target], path)
 
 
 def best_next_monster_stop(
@@ -110,22 +178,55 @@ def best_next_monster_stop(
     start: str,
     targets: list[str],
 ) -> tuple[str, float]:
-    """Return the reachable target with the cheapest delivery cost.
+    """Return the reachable target with the cheapest delivery cost."""
 
-    Stretch challenge.
+    try:
+        costs = monster_delivery_costs(graph, start)
+    except ValueError:
+        return ("", inf)
 
-    Rules:
-    - Ignore unreachable targets.
-    - If no target is reachable, return ("", math.inf).
-    - If there is a tie, return the target that appears first in targets.
+    best_target = ""
+    best_cost = inf
 
-    Args:
-        graph: Weighted graph represented as an adjacency dictionary.
-        start: Starting location.
-        targets: Possible destination locations.
+    for target in targets:
 
-    Returns:
-        A tuple of (target, cost).
-    """
-    # TODO: Optional stretch. Implement if you want an extra challenge.
-    raise NotImplementedError
+        if target not in costs:
+            continue
+
+        if costs[target] < best_cost:
+            best_target = target
+            best_cost = costs[target]
+
+    return (best_target, best_cost)
+
+
+if __name__ == "__main__":
+
+    print("=== Cheapest Delivery Costs ===")
+    costs = monster_delivery_costs(
+        HAUNTED_CITY,
+        "Crypt Kitchen"
+    )
+
+    for location, cost in costs.items():
+        print(f"{location}: {cost}")
+
+    print("\n=== Shortest Delivery Path ===")
+    cost, path = shortest_monster_delivery(
+        HAUNTED_CITY,
+        "Crypt Kitchen",
+        "Vampire Tower"
+    )
+
+    print("Cost:", cost)
+    print("Path:", " -> ".join(path))
+
+    print("\n=== Best Next Monster Stop ===")
+    target, cost = best_next_monster_stop(
+        HAUNTED_CITY,
+        "Crypt Kitchen",
+        ["Werewolf Den", "Vampire Tower", "Ghost Harbor"]
+    )
+
+    print("Best Target:", target)
+    print("Cost:", cost)
